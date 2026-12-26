@@ -11,13 +11,20 @@
  * - When demo and non-demo rows are mixed, top-level `dataStatus` is `demo`.
  */
 
+import {
+  addUniqueSource,
+  classifyMarketFreshness,
+  requireDataSource,
+  resolveNewestFetchedAt,
+  toNullableNumber,
+  type JoinedDataSourceRow,
+} from "../_shared/market-helpers.ts";
 import { buildCorsHeaders, handleCorsPreflight, rejectDisallowedOrigin } from "../_shared/cors.ts";
 import { errorFromException, errorResponse, jsonResponse } from "../_shared/response.ts";
 import {
   SUPPORTED_DISTRICT,
   SUPPORTED_STATE,
   type CropCode,
-  type DataStatus,
   type MarketPriceObservation,
   type MarketPriceResponse,
   type SourceInfo,
@@ -29,12 +36,7 @@ import {
   parseLimitParam,
 } from "../_shared/validation.ts";
 
-export interface JoinedDataSourceRow {
-  code: string;
-  name: string;
-  base_url: string | null;
-  attribution_text: string | null;
-}
+export { parseStaleAfterMs, type JoinedDataSourceRow } from "../_shared/market-helpers.ts";
 
 export interface MarketPriceObservationRow {
   id: string;
@@ -78,138 +80,6 @@ export interface MarketPricesHandlerDeps {
   staleAfterMs?: number;
 }
 
-export function parseStaleAfterMs(raw: string | undefined): number | undefined {
-  if (!raw) return undefined;
-  const trimmed = raw.trim();
-  if (!/^\d+$/.test(trimmed)) return undefined;
-  const parsed = Number.parseInt(trimmed, 10);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) return undefined;
-  return parsed;
-}
-
-function toNullableNumber(value: number | string | null | undefined): number | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "string" && value.trim() === "") return null;
-  const numeric = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(numeric) ? numeric : null;
-}
-
-function parseIsoTimestampMs(value: string | null | undefined): number | null {
-  if (!value || typeof value !== "string") return null;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function parseDateOnlyMs(value: string | null | undefined): number | null {
-  if (!value || typeof value !== "string") return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const parsed = Date.parse(`${value}T00:00:00.000Z`);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function unwrapDataSource(
-  joined: JoinedDataSourceRow | JoinedDataSourceRow[] | null,
-): JoinedDataSourceRow | null {
-  if (!joined) return null;
-  if (Array.isArray(joined)) return joined[0] ?? null;
-  return joined;
-}
-
-function resolveNewestFetchedAt(observations: MarketPriceObservation[], now: Date): string {
-  let newestMs: number | null = null;
-  let newestRaw: string | null = null;
-
-  for (const obs of observations) {
-    const parsed = parseIsoTimestampMs(obs.fetchedAt);
-    if (parsed !== null && (newestMs === null || parsed > newestMs)) {
-      newestMs = parsed;
-      newestRaw = obs.fetchedAt;
-    }
-  }
-
-  return newestRaw ?? now.toISOString();
-}
-
-function classifyFreshness(
-  observations: MarketPriceObservation[],
-  now: Date,
-  staleAfterMs?: number,
-): { dataStatus: DataStatus; message: string | null } {
-  if (observations.length === 0) {
-    return {
-      dataStatus: "unavailable",
-      message: "No verified market-price observations are currently available.",
-    };
-  }
-
-  const hasDemo = observations.some((obs) => obs.isDemo);
-  const nonDemoObservations = observations.filter((obs) => !obs.isDemo);
-
-  if (hasDemo) {
-    if (nonDemoObservations.length > 0) {
-      return {
-        dataStatus: "demo",
-        message:
-          "DEMO DATA — NOT LIVE. Response contains both real and demo records; check each observation's isDemo field.",
-      };
-    }
-    return {
-      dataStatus: "demo",
-      message: "DEMO DATA — NOT LIVE",
-    };
-  }
-
-  // Conservative default: never label unverified freshness as live.
-  if (staleAfterMs === undefined || !Number.isSafeInteger(staleAfterMs) || staleAfterMs <= 0) {
-    return {
-      dataStatus: "stale",
-      message:
-        "Freshness threshold is not configured yet. Showing stored observations with actual observedOn and fetchedAt timestamps.",
-    };
-  }
-
-  let newestFetchedMs: number | null = null;
-  let newestObservedMs: number | null = null;
-
-  for (const obs of nonDemoObservations) {
-    const fetchedMs = parseIsoTimestampMs(obs.fetchedAt);
-    const observedMs = parseDateOnlyMs(obs.observedOn);
-
-    // Invalid timestamps fail conservatively to stale.
-    if (fetchedMs === null || observedMs === null) {
-      return {
-        dataStatus: "stale",
-        message:
-          "One or more observation timestamps could not be verified. Showing stored observations conservatively as stale.",
-      };
-    }
-
-    if (newestFetchedMs === null || fetchedMs > newestFetchedMs) newestFetchedMs = fetchedMs;
-    if (newestObservedMs === null || observedMs > newestObservedMs) newestObservedMs = observedMs;
-  }
-
-  if (newestFetchedMs === null || newestObservedMs === null) {
-    return {
-      dataStatus: "stale",
-      message: "Observation timestamps could not be verified; showing stored data as stale.",
-    };
-  }
-
-  const nowMs = now.getTime();
-  const isFetchedStale = nowMs - newestFetchedMs > staleAfterMs;
-  const isObservedStale = nowMs - newestObservedMs > staleAfterMs;
-
-  if (isFetchedStale || isObservedStale) {
-    return {
-      dataStatus: "stale",
-      message:
-        "Showing the latest stored verified observations; newer data is not yet available within the configured freshness threshold.",
-    };
-  }
-
-  return { dataStatus: "live", message: null };
-}
-
 function normalizeRows(rows: MarketPriceObservationRow[]): {
   observations: MarketPriceObservation[];
   sources: SourceInfo[];
@@ -218,20 +88,8 @@ function normalizeRows(rows: MarketPriceObservationRow[]): {
   const observations: MarketPriceObservation[] = [];
 
   for (const row of rows) {
-    const source = unwrapDataSource(row.data_sources);
-    if (!source) {
-      // Never synthesize source identity if a source record is missing.
-      throw new Error("Market price observation is missing linked data_sources record.");
-    }
-
-    if (!sourceMap.has(source.code)) {
-      sourceMap.set(source.code, {
-        sourceId: source.code,
-        name: source.name,
-        url: source.base_url ?? null,
-        attribution: source.attribution_text ?? null,
-      });
-    }
+    const source = requireDataSource(row.data_sources, "Market price observation");
+    addUniqueSource(sourceMap, source);
 
     observations.push({
       id: row.id,
@@ -302,7 +160,7 @@ export async function handleMarketPricesRequest(
 
     const now = (deps.now ?? (() => new Date()))();
     const { observations, sources } = normalizeRows(rows);
-    const { dataStatus, message } = classifyFreshness(observations, now, deps.staleAfterMs);
+    const { dataStatus, message } = classifyMarketFreshness(observations, now, deps.staleAfterMs);
     const fetchedAt = resolveNewestFetchedAt(observations, now);
 
     const responseBody: MarketPriceResponse = {

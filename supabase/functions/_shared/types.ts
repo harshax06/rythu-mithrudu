@@ -20,6 +20,7 @@ export const SUPPORTED_STATE = "Andhra Pradesh" as const;
 export const SUPPORTED_DISTRICT = "Guntur" as const;
 export const DEFAULT_MARKET_LIMIT = 30;
 export const MAX_MARKET_LIMIT = 100;
+export const DEFAULT_TREND_DAYS = 7;
 export const MAX_QUESTION_LENGTH = 1000;
 
 export interface SourceInfo {
@@ -65,6 +66,34 @@ export interface MarketPriceResponse {
   crop: CropCode;
   fetchedAt: string;
   observations: MarketPriceObservation[];
+  sources: SourceInfo[];
+  message: string | null;
+}
+
+export interface PriceTrendPeriod {
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface PriceTrendPoint {
+  observedOn: string;
+  market: string;
+  modalPrice: number | null;
+  currency: "INR";
+  unit: string | null;
+  sourceId: string;
+  isDemo: boolean;
+}
+
+export interface PriceTrendResponse {
+  dataStatus: DataStatus;
+  district: typeof SUPPORTED_DISTRICT;
+  state: typeof SUPPORTED_STATE;
+  crop: CropCode;
+  period: PriceTrendPeriod;
+  fetchedAt: string;
+  points: PriceTrendPoint[];
   sources: SourceInfo[];
   message: string | null;
 }

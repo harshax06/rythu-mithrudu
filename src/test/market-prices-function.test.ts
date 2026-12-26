@@ -402,4 +402,68 @@ describe("GET /market-prices Edge Function handler", () => {
     expect(res.headers.get("allow")).toBe("GET, OPTIONS");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("handles impossible calendar dates, disallowed OPTIONS preflight, canonical fetchedAt, and future timestamps", async () => {
+    const { repository, fetchMock } = makeRepo([makeRow({ observed_on: "2026-02-30" })]);
+
+    const preflightBlocked = await handleMarketPricesRequest(
+      new Request("https://fn.test/market-prices?crop=paddy", {
+        method: "OPTIONS",
+        headers: { origin: "https://evil.example" },
+      }),
+      { repository, now: () => FIXED_NOW, allowedOrigins: ALLOWED_ORIGINS },
+    );
+    expect(preflightBlocked.status).toBe(403);
+    expect(preflightBlocked.headers.get("vary")).toBe("Origin");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const impossibleDateRes = await handleMarketPricesRequest(
+      new Request("https://fn.test/market-prices?crop=paddy"),
+      {
+        repository,
+        now: () => FIXED_NOW,
+        allowedOrigins: ALLOWED_ORIGINS,
+        staleAfterMs: APPROVED_THRESHOLD_48H,
+      },
+    );
+    expect((await impossibleDateRes.json()).dataStatus).toBe("stale");
+
+    const offsetRepo = makeRepo([makeRow({ fetched_at: "2026-12-26T11:00:00+05:30" })]);
+    const offsetRes = await handleMarketPricesRequest(
+      new Request("https://fn.test/market-prices?crop=paddy"),
+      {
+        repository: offsetRepo.repository,
+        now: () => FIXED_NOW,
+        allowedOrigins: ALLOWED_ORIGINS,
+        staleAfterMs: APPROVED_THRESHOLD_48H,
+      },
+    );
+    const offsetBody = await offsetRes.json();
+    expect(offsetBody.dataStatus).toBe("live");
+    expect(offsetBody.fetchedAt).toBe("2026-12-26T05:30:00.000Z");
+
+    const futureRepo = makeRepo([makeRow({ fetched_at: "2026-12-26T06:10:00.000Z" })]);
+    const futureRes = await handleMarketPricesRequest(
+      new Request("https://fn.test/market-prices?crop=paddy"),
+      {
+        repository: futureRepo.repository,
+        now: () => FIXED_NOW,
+        allowedOrigins: ALLOWED_ORIGINS,
+        staleAfterMs: APPROVED_THRESHOLD_48H,
+      },
+    );
+    expect((await futureRes.json()).dataStatus).toBe("stale");
+
+    const invalidNowRepo = makeRepo([makeRow({ fetched_at: "2026-12-26T05:30:00.000Z" })]);
+    const invalidNowRes = await handleMarketPricesRequest(
+      new Request("https://fn.test/market-prices?crop=paddy"),
+      {
+        repository: invalidNowRepo.repository,
+        now: () => new Date("invalid"),
+        allowedOrigins: ALLOWED_ORIGINS,
+        staleAfterMs: APPROVED_THRESHOLD_48H,
+      },
+    );
+    expect((await invalidNowRes.json()).dataStatus).toBe("stale");
+  });
 });

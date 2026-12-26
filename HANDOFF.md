@@ -344,9 +344,9 @@ Use only actual verified provider data if integrations are working. Otherwise, e
 - Implement grounded Telugu assistant with evidence/limitations (Stage 6) and optional Telugu Web Speech API voice progressive enhancement (Stage 7).
 - Expand E2E/mobile tests and deploy (Stage 8).
 
-### Stage 2A — Database Migration Preparation (Prepared — Pending Review)
+### Stage 2A — Database Migration Preparation (Committed — `1581739`)
 
-**Status:** Prepared locally on `antigravity-development` (NOT committed, NOT pushed, NOT applied to remote Supabase).
+**Status:** Committed on `antigravity-development` (`1581739`). Per user report, the initial schema migration has been applied to Supabase (not independently verified from this workspace).
 
 **Migration file:**
 - `supabase/migrations/20261226121226_init_rythu_mithrudu_schema.sql`
@@ -373,14 +373,14 @@ Use only actual verified provider data if integrations are working. Otherwise, e
 - Static structural check (Node.js): balanced parentheses (`47`/`47`), exact 4 tables, exact 8 indexes, exact 3 FKs to `public.data_sources(id)`, exact canonical crop check constraints (`'paddy', 'chilli', 'tomato'`), RLS enabled on all 4 tables, 0 policies, 0 inserts.
 
 **Outstanding issues:**
-- Install/use Supabase CLI or Supabase SQL Editor to perform PostgreSQL parser validation and apply the migration once reviewed.
+- Remote schema verification (tables, indexes, RLS, zero anonymous policies) has not been independently re-verified from this workspace.
 
 **Next step:**
-- User review of `supabase/migrations/20261226121226_init_rythu_mithrudu_schema.sql`, then remote migration application and verification (Stage 2B).
+- Proceed with remaining Stage 3 Edge Functions while keeping remote schema verification tracked before deployment.
 
-### Stage 3A & Stage 3B — Shared Edge Function Foundation & `GET /market-prices` (Implemented — Pending Review / Deploy)
+### Stage 3A & Stage 3B — Shared Edge Function Foundation & `GET /market-prices` (Committed — `35e3da1`, Pending Deploy)
 
-**Status:** Implemented locally on `antigravity-development` (NOT deployed, NOT committed yet). Note: Stage 3A (`supabase/functions/_shared/`) had not been written to disk yet when Stage 3B was requested, so both Stage 3A and Stage 3B were implemented together cleanly.
+**Status:** Committed on `antigravity-development` (`35e3da1`), NOT deployed yet. Note: Stage 3A (`supabase/functions/_shared/`) had not been written to disk yet when Stage 3B was requested, so both Stage 3A and Stage 3B were implemented together cleanly.
 
 **Stage 3A files added (`supabase/functions/_shared/`):**
 - `types.ts` — Deno 2 shared contract types & canonical constants (`ALLOWED_CROPS`, `ALLOWED_LANGUAGES`, `ALLOWED_WEATHER_TYPES`, `SUPPORTED_DISTRICT`, `SUPPORTED_STATE`, `MAX_QUESTION_LENGTH`).
@@ -392,24 +392,38 @@ Use only actual verified provider data if integrations are working. Otherwise, e
 
 **Stage 3B files added (`supabase/functions/market-prices/`):**
 - `handler.ts` — Pure, unit-testable `handleMarketPricesRequest()` querying `MarketPriceRepository`, mapping exact `DATABASE_SCHEMA.md` columns to exact `API_CONTRACT.md` response fields, deduplicating `sources`, classifying `live` / `stale` / `demo` / `unavailable`, and sanitizing errors.
-- `index.ts` — Thin Deno 2 entrypoint (`Deno.serve`) querying `market_price_observations` joined with `data_sources` via `createServiceRoleClient()`.
+- `index.ts` — Thin Deno 2 entrypoint (`Deno.serve`) querying `market_price_observations` joined with `data_sources!inner` via `createServiceRoleClient()`.
 
 **Tests added:**
-- `src/test/edge-shared.test.ts` (7 tests)
-- `src/test/market-prices-function.test.ts` (9 tests)
+- `src/test/edge-shared.test.ts` (11 tests)
+- `src/test/market-prices-function.test.ts` (13 tests after Stage 3C hardening pass)
 
 **Data freshness decision:**
 - Per `ARCHITECTURE.md` §8, **no hardcoded freshness threshold was invented**. `staleAfterMs` (`MARKET_PRICE_STALE_AFTER_MS`) is optional and unset by default.
-- Until AGMARKNET/data.gov.in update cadence is verified and an approved threshold is chosen, non-demo rows return `dataStatus: "live"` with actual `observedOn` and `fetchedAt` timestamps; demo-only rows return `demo`; empty results return `unavailable`.
+- When `MARKET_PRICE_STALE_AFTER_MS` is **unset or invalid**, non-demo rows conservatively return **`dataStatus: "stale"`** (never `"live"`) with actual `observedOn` and `fetchedAt` timestamps; demo-only or mixed demo/real rows return `demo`; empty results return `unavailable`.
 
-**Verification results:**
-- `npm test` (outside sandbox): **6/6 test files passed, 30/30 tests passed (`NPM_TEST_EXIT=0`)**.
-- `npx eslint` on new test files: **0 errors, 0 warnings (`ESLINT_EXIT=0`)**.
-- `npx tsc --noEmit`: **passed (`TSC_EXIT=0`)**.
+**Verification results (as of Stage 3C hardening):**
+- `npm test` (Vitest v4.1.12): **7/7 test files passed, 55/55 tests passed**.
+- `npx eslint` on changed Stage 3C TypeScript files: **0 errors, 0 warnings**.
+- `npx tsc --noEmit`: **passed**.
 
 **Remaining / next steps:**
-- Install/use Supabase CLI or Deno locally if you want to run `supabase functions serve` / `deno check` before deploying `market-prices`.
-- Obtain approval on freshness threshold (`MARKET_PRICE_STALE_AFTER_MS`) after testing real market-price provider cadence.
-- Next endpoints (when approved): `price-trends`, `weather`, `advisories`, `assistant`.
+- Run `deno check` / `supabase functions serve` in an environment with Deno/Supabase CLI before deploying `market-prices` and `price-trends`.
+- Obtain approval on freshness threshold (`MARKET_PRICE_STALE_AFTER_MS`) after testing real market-price provider cadence (note: `observed_on` is compared from UTC midnight).
+- Next endpoints (when approved): `weather`, `advisories`, `assistant`.
 
+### Stage 3C — `GET /price-trends` & Shared Market Helpers (Implemented & Hardened — Pending Commit / Review / Deploy)
 
+**Status:** Implemented and hardened locally on `antigravity-development` (NOT committed, NOT pushed, NOT deployed).
+
+**Files created / modified:**
+- `supabase/functions/_shared/market-helpers.ts` (created) — shared helpers reused by `market-prices` and `price-trends`: `MAX_CLOCK_SKEW_MS` (5 min), `parseStaleAfterMs`, `toNullableNumber`, strict `parseIsoTimestampMs` (requires ISO 8601 datetime with `Z` or `±HH:MM` and valid calendar/time values), `parseDateOnlyMs` (rejects impossible dates like `2026-02-30`), `formatUtcDate`, `calculateUtcDateRange`, `unwrapDataSource`, `requireDataSource`, `addUniqueSource`, canonical UTC `resolveNewestFetchedAt`, and `classifyMarketFreshness` (invalid `nowMs` and future timestamps beyond clock skew fail conservatively to `stale`).
+- `supabase/functions/_shared/types.ts` (updated) — added `DEFAULT_TREND_DAYS = 7`, `PriceTrendPeriod`, `PriceTrendPoint`, and `PriceTrendResponse`.
+- `supabase/functions/market-prices/handler.ts` (refactored) — reuses `_shared/market-helpers.ts` while re-exporting `parseStaleAfterMs` and `JoinedDataSourceRow`.
+- `supabase/functions/price-trends/handler.ts` (created) — pure `handlePriceTrendsRequest()` implementing `API_CONTRACT.md` §4 with inclusive 7-day UTC range, sparse-date honesty, `null` vs `0` preservation, `sourceId` mapped to `data_sources.code`, source deduplication, `MAX_PRICE_TREND_ROWS = 1000` truncation detection via `totalCount` disclosed in `message`, CORS/method guards, and sanitized errors.
+- `supabase/functions/price-trends/index.ts` (created) — thin Deno 2 entrypoint using `createServiceRoleClient()`, `data_sources!inner`, `{ count: "exact" }`, `.limit(MAX_PRICE_TREND_ROWS)`, and ordering `observed_on ASC, fetched_at DESC`.
+- `src/test/price-trends-function.test.ts` (created, 17 tests) and `src/test/market-prices-function.test.ts` (updated, 13 tests).
+
+**Runtime validation status:**
+- **Deno runtime validation (`deno check` / `deno test`) and `supabase functions serve` have NOT yet been performed** (neither Deno nor Supabase CLI is installed in this workspace).
+- `tsc --noEmit` checks `_shared/*.ts` and `handler.ts` transitively via Vitest imports, but does not directly check `supabase/functions/**/index.ts`.
