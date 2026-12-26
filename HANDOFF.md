@@ -1,0 +1,305 @@
+# Rythu Mithrudu — Implementation Handoff
+
+**Purpose:** Give the hackathon team one execution plan and a consistent implementation contract.  
+**Target:** Guntur district, Andhra Pradesh  
+**Time available:** 15 hours  
+**Budget:** ₹0  
+**Source of truth:** GitHub repository
+
+## 1. Product boundary
+
+Build only the approved MVP:
+1. Market price lookup.
+2. Seven-day historical price trends when real history exists.
+3. Guntur district weather information and warnings.
+4. Telugu text assistant grounded in retrieved information.
+5. Telugu voice input and text-to-speech where supported by the browser.
+6. Sourced advisory cards for Paddy, Chilli, and Tomato.
+
+No login. No trading. No future-price prediction. No disease diagnosis. No invented treatment or pesticide doses.
+
+## 2. Canonical decisions — do not rename
+
+| Item | Decision |
+|---|---|
+| Product name | Rythu Mithrudu (రైతు మిత్రుడు) |
+| State | `Andhra Pradesh` |
+| District | `Guntur` |
+| Crop codes | `paddy`, `chilli`, `tomato` |
+| Language codes | `te`, `en` |
+| Currency | `INR` |
+| Database tables | `data_sources`, `market_price_observations`, `weather_records`, `advisory_records` |
+| Market endpoint | `GET /market-prices` |
+| Trend endpoint | `GET /price-trends` |
+| Weather endpoint | `GET /weather` |
+| Advisory endpoint | `GET /advisories` |
+| Assistant endpoint | `POST /assistant` |
+| Common status field | `dataStatus` |
+| Common retrieval timestamp | `fetchedAt` |
+| Demo marker | `isDemo` |
+| Source identifier | `sourceId` |
+
+Use the full Edge Function URL prefix:
+`https://<project-ref>.supabase.co/functions/v1`
+
+The detailed request and response shapes are in `API_CONTRACT.md`. Do not invent alternate field names in the frontend.
+
+## 3. Team roles
+
+If the team is small, one person can own multiple roles. Keep ownership explicit.
+
+| Role | Responsibility | Deliverable |
+|---|---|---|
+| Technical architect / integrator | Enforce scope, naming, API and schema consistency; integrate branches | Working end-to-end app |
+| Frontend developer | React/Vite screens, Telugu labels, voice controls, loading/error states | Responsive UI |
+| Backend developer | Supabase schema and Edge Functions | Contract-compliant endpoints |
+| Data/integration owner | Test AGMARKNET/data.gov.in and IMD/Agromet access; verify source records | Provider test notes and source metadata |
+| Demo/presentation owner | Prepare test script, screenshots, and honest limitations | Rehearsed demo |
+
+## 4. Ordered implementation checklist
+
+### Stage 0 — Project setup (0–1 hour)
+
+- [ ] Create GitHub repository `rythu-mithrudu`.
+- [ ] Create React + Vite project.
+- [ ] Create Supabase project on an available free tier.
+- [ ] Add `.gitignore` for `node_modules`, build output, `.env`, and local secrets.
+- [ ] Add `.env.example` with placeholders only.
+- [ ] Confirm app runs locally.
+- [ ] Commit the initial scaffold.
+
+**Exit condition:** a clean clone can install dependencies and run the frontend.
+
+### Stage 1 — Database (1–3 hours)
+
+- [ ] Apply the SQL in `DATABASE_SCHEMA.md`.
+- [ ] Confirm all four tables exist.
+- [ ] Confirm RLS is enabled.
+- [ ] Insert only clearly marked demo rows if needed for UI work.
+- [ ] Confirm demo rows have `is_demo = true`.
+- [ ] Confirm no anonymous write policies exist.
+
+**Exit condition:** schema applies successfully and demo/live records are distinguishable.
+
+### Stage 2 — Verify external data access (in parallel where possible)
+
+#### Market: AGMARKNET / data.gov.in
+- [ ] Locate the official dataset/API intended for daily market prices.
+- [ ] Confirm API key/access requirements and free-tier limits.
+- [ ] Test one query for Guntur district and each supported crop.
+- [ ] Record actual response fields, date format, market identifiers, price unit, pagination, and update frequency.
+- [ ] Confirm attribution and reuse terms.
+- [ ] Save a redacted sample response for adapter development.
+
+#### Weather: IMD
+- [ ] Identify the official machine-readable weather product usable for Guntur.
+- [ ] Confirm whether the response is district-level or station/forecast-area-level.
+- [ ] Record issue time, validity period, units, and warning fields exactly as supplied.
+- [ ] Confirm access and reuse terms.
+
+#### Agricultural advisory: IMD Agromet
+- [ ] Locate Guntur district advisory bulletins.
+- [ ] Confirm whether content is available in Telugu, English, PDF, HTML, or structured data.
+- [ ] Record publication date, validity period, crop relevance, and official source URL.
+- [ ] Do not manually invent missing advisories.
+
+**Risk:** these integrations require access testing. A dataset landing page is not proof that a usable API is available. If access cannot be verified in time, show an unavailable state or explicitly labelled demo records.
+
+**Exit condition:** each integration is classified as `verified`, `blocked`, or `not attempted`, with evidence and notes.
+
+### Stage 3 — Backend endpoints (3–6.5 hours)
+
+Implement in this order:
+- [ ] `GET /market-prices`
+- [ ] `GET /price-trends`
+- [ ] `GET /weather`
+- [ ] `GET /advisories`
+
+For every endpoint:
+- [ ] Validate inputs and canonical crop codes.
+- [ ] Read normalized database records.
+- [ ] Return the exact response structure in `API_CONTRACT.md`.
+- [ ] Include `dataStatus`, `fetchedAt`, source metadata, and `isDemo`.
+- [ ] Return empty/unavailable states when no verified data exists.
+- [ ] Do not replace provider failures with invented values.
+- [ ] Test success, empty, stale, invalid-parameter, and provider-error cases.
+
+**Exit condition:** all four read endpoints return contract-compliant JSON.
+
+### Stage 4 — Frontend (6.5–10 hours)
+
+Use Lovable to accelerate initial component generation, then review and integrate the code in GitHub with Antigravity.
+
+Required screens/sections:
+- [ ] Header with Rythu Mithrudu name and Telugu-first language.
+- [ ] Crop selector for Paddy, Chilli, and Tomato.
+- [ ] Market price cards/table with market, observation date, price fields, unit, source, and last update.
+- [ ] Historical price section labelled as historical, not predicted.
+- [ ] Weather section for Guntur with issue/observation time and validity.
+- [ ] Crop advisory cards with official source and publication time.
+- [ ] Telugu assistant input and answer area.
+- [ ] Loading, no-data, stale, demo, and error states.
+
+Frontend rules:
+- [ ] Call Supabase Edge Functions; do not query tables directly.
+- [ ] Do not put provider or service-role secrets in frontend code.
+- [ ] Do not display a generic “live” badge unless API `dataStatus` is `live`.
+- [ ] Show `DEMO DATA — NOT LIVE` for demo content.
+- [ ] Never hide source or update timestamps.
+
+**Exit condition:** a farmer can navigate the approved information flow without signing in.
+
+### Stage 5 — Assistant and voice (10–12.5 hours)
+
+#### Text assistant
+- [ ] Implement `POST /assistant`.
+- [ ] Retrieve matching records before generating a response.
+- [ ] Use only bounded retrieved evidence as factual context.
+- [ ] Use a free/authorized LLM only if available; otherwise use deterministic templates.
+- [ ] Return evidence and limitations.
+- [ ] Test questions with no matching evidence.
+- [ ] Test that unsupported future prices and pesticide doses are not generated.
+
+#### Browser voice
+- [ ] Feature-detect `SpeechRecognition` or `webkitSpeechRecognition`.
+- [ ] Set recognition language to `te-IN` where supported.
+- [ ] Show recognized text before submission.
+- [ ] Feature-detect `speechSynthesis`.
+- [ ] Select a Telugu voice only if one is available.
+- [ ] Keep typed input usable if permission is denied or the browser lacks support.
+- [ ] Do not record or persist microphone audio.
+
+**Exit condition:** text assistant works with or without an LLM; voice either works on the demo device or presents a clear text fallback.
+
+### Stage 6 — Final test and deploy (12.5–15 hours)
+
+- [ ] Test on the actual presentation laptop and browser.
+- [ ] Test mobile-width layout.
+- [ ] Test all three crops.
+- [ ] Test missing market observations.
+- [ ] Test trend with fewer than seven days of data.
+- [ ] Test weather provider failure and stale data.
+- [ ] Test advisory unavailable state for each crop.
+- [ ] Test Telugu text entry and font rendering.
+- [ ] Test microphone permission denied.
+- [ ] Test no Telugu speech voice available.
+- [ ] Verify every demo value is labelled.
+- [ ] Verify all displayed factual data has source and timestamp.
+- [ ] Deploy frontend and Edge Functions.
+- [ ] Confirm the deployed app uses the correct Supabase project.
+- [ ] Rehearse the demo and keep a fallback script.
+
+**Exit condition:** deployed MVP passes the acceptance checklist and can be demonstrated honestly.
+
+## 5. Frontend integration example
+
+Use one shared API base URL and typed response definitions. Example:
+
+```ts
+const SUPABASE_FUNCTIONS_URL =
+  `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
+
+export async function getMarketPrices(crop: CropCode) {
+  const url = new URL(`${SUPABASE_FUNCTIONS_URL}/market-prices`);
+  url.searchParams.set("crop", crop);
+  url.searchParams.set("district", "Guntur");
+
+  const response = await fetch(url, {
+    headers: {
+      apikey: import.meta.env.VITE_SUPABASE_ANON_KEY
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error(`Market request failed: ${response.status}`);
+  }
+
+  return response.json() as Promise<MarketPriceResponse>;
+}
+```
+
+Define `CropCode`, `DataStatus`, `SourceInfo`, and endpoint response interfaces once in `src/types/api.ts`. Keep the TypeScript types aligned with `API_CONTRACT.md`.
+
+## 6. Environment and Git rules
+
+Frontend `.env.local`:
+```env
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+```
+
+Supabase Function secrets:
+```text
+AGMARKNET_API_KEY
+IMD_API_BASE_URL
+LLM_API_KEY
+FRONTEND_ORIGIN
+```
+
+Only set secrets that are actually required by a verified integration. The LLM secret is optional.
+
+Git rules:
+- Commit `.env.example`, never `.env.local`.
+- Never commit API keys, service-role keys, tokens, or private credentials.
+- Use small commits by stage.
+- Keep the five project documents at repository root.
+- Review Lovable-generated code before merging; remove unnecessary packages and any unapproved features.
+
+## 7. Required test matrix
+
+| Scenario | Expected result |
+|---|---|
+| Select Paddy / Chilli / Tomato | Correct canonical crop is sent |
+| Valid market records exist | Show exact provider fields, source, observation date, fetched time |
+| No market records | Clear unavailable message; no invented price |
+| Only demo market records | Prominent `DEMO DATA — NOT LIVE` label |
+| Seven-day history has gaps | Show only actual dates; no interpolation |
+| No seven-day history | Explain trend unavailable |
+| Weather provider returns records | Show source time, validity, and retrieval time |
+| Weather provider fails | Show stale verified record or unavailable state |
+| Advisory exists | Show source, issue date, language, and content |
+| Advisory missing | Show unavailable state for that crop |
+| Telugu question has evidence | Telugu answer plus evidence list |
+| Question has no evidence | No-evidence response; no unsupported LLM answer |
+| Microphone unsupported/denied | Text input remains available |
+| Telugu TTS voice missing | Do not claim speech playback; retain text answer |
+
+## 8. Demo walkthrough
+
+Use only actual verified provider data if integrations are working. Otherwise, explicitly announce that the screen is using demo data.
+
+1. Open the deployed app; point out that no login is required.
+2. Select Paddy and show market observations, source, observation date, and last fetched time.
+3. Open the seven-day history. Explain that only observed dates are plotted and that this is not a price prediction.
+4. Select Chilli and Tomato to show crop switching.
+5. Open weather and explain the source and validity time of any warning/forecast.
+6. Open one crop advisory and point out the official source.
+7. Ask a Telugu question whose answer is supported by the visible/retrieved evidence.
+8. Demonstrate voice input or, if the browser lacks support, show the text fallback.
+9. Demonstrate an unavailable state and explain that the system does not invent prices or forecasts.
+
+## 9. Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| AGMARKNET/data.gov.in access or query limitations | No live mandi observations | Test access early; normalize only confirmed fields; show unavailable/demo state honestly |
+| IMD endpoint or district coverage unavailable | No reliable Guntur weather result | Verify geographic granularity and source timestamps; do not imply nearby data is district-wide |
+| IMD Agromet content not machine-readable | Advisory integration delayed | Use source-linked reviewed content only if permitted; otherwise show unavailable |
+| Browser Telugu speech recognition unsupported | Voice demo unavailable | Typed Telugu remains primary fallback |
+| Telugu TTS voice missing | No audio response | Display text answer; do not claim audio support |
+| LLM key/cost/availability | Assistant generation blocked | Keep LLM optional; deterministic evidence summaries are the fallback |
+| Fifteen-hour limit | Incomplete polish | Prioritize schema, API, data truthfulness, and one end-to-end vertical slice |
+
+## 10. Final release checklist
+
+- [ ] Scope matches `REQUIREMENTS.md`.
+- [ ] Architecture matches `ARCHITECTURE.md`.
+- [ ] Database matches `DATABASE_SCHEMA.md`.
+- [ ] API matches `API_CONTRACT.md`.
+- [ ] All source integrations are marked verified/blocked/not attempted.
+- [ ] No invented factual data is shown.
+- [ ] Demo data is labelled everywhere it appears.
+- [ ] Sources and last-updated times are visible.
+- [ ] No login is required.
+- [ ] No non-MVP feature has slipped into the build.
+- [ ] GitHub repository and deployment are accessible to the team.
