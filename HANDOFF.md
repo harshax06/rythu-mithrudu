@@ -344,3 +344,38 @@ Use only actual verified provider data if integrations are working. Otherwise, e
 - Implement grounded Telugu assistant with evidence/limitations (Stage 6) and optional Telugu Web Speech API voice progressive enhancement (Stage 7).
 - Expand E2E/mobile tests and deploy (Stage 8).
 
+### Stage 2A — Database Migration Preparation (Prepared — Pending Review)
+
+**Status:** Prepared locally on `antigravity-development` (NOT committed, NOT pushed, NOT applied to remote Supabase).
+
+**Migration file:**
+- `supabase/migrations/20261226121226_init_rythu_mithrudu_schema.sql`
+
+**Tables created (exact match to `DATABASE_SCHEMA.md`):**
+1. `public.data_sources` (PK `id uuid`, unique `code`, `data_domain` check `in ('market', 'weather', 'advisory')`)
+2. `public.market_price_observations` (PK `id uuid`, FK `source_id -> public.data_sources(id)`, `crop` check `in ('paddy', 'chilli', 'tomato')`, `currency = 'INR'` check, `market_price_nonnegative` check)
+3. `public.weather_records` (PK `id uuid`, FK `source_id -> public.data_sources(id)`, `record_type` check `in ('observation', 'forecast', 'warning')`, `weather_validity_order` check)
+4. `public.advisory_records` (PK `id uuid`, FK `source_id -> public.data_sources(id)`, `crop` check `in ('paddy', 'chilli', 'tomato')`, `language` check `in ('te', 'en')`, `advisory_validity_order` check)
+
+**Indexes & constraints:**
+- Extension: `pgcrypto` (for `gen_random_uuid()`)
+- Performance indexes (5): `idx_market_crop_district_date`, `idx_market_fetched_at`, `idx_weather_district_issued`, `idx_weather_type_validity`, `idx_advisory_crop_district_issued`
+- Partial unique indexes (3): `uq_market_source_record`, `uq_weather_source_record`, `uq_advisory_source_record_language`
+- Data handling: **zero** seed inserts / zero fabricated records.
+
+**RLS configuration:**
+- Row Level Security enabled on all 4 tables.
+- **Zero** `CREATE POLICY` statements (no anonymous `INSERT`/`UPDATE`/`DELETE`, no public `SELECT`).
+- Browser must never query tables directly; Edge Functions will access tables using server-side credentials.
+
+**Validation performed:**
+- Supabase CLI availability: **Not installed locally** (local CLI dry-run/lint could not be executed).
+- Static structural check (Node.js): balanced parentheses (`47`/`47`), exact 4 tables, exact 8 indexes, exact 3 FKs to `public.data_sources(id)`, exact canonical crop check constraints (`'paddy', 'chilli', 'tomato'`), RLS enabled on all 4 tables, 0 policies, 0 inserts.
+
+**Outstanding issues:**
+- Install/use Supabase CLI or Supabase SQL Editor to perform PostgreSQL parser validation and apply the migration once reviewed.
+
+**Next step:**
+- User review of `supabase/migrations/20261226121226_init_rythu_mithrudu_schema.sql`, then remote migration application and verification (Stage 2B).
+
+
