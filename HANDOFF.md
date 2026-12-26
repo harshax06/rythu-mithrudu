@@ -378,4 +378,38 @@ Use only actual verified provider data if integrations are working. Otherwise, e
 **Next step:**
 - User review of `supabase/migrations/20261226121226_init_rythu_mithrudu_schema.sql`, then remote migration application and verification (Stage 2B).
 
+### Stage 3A & Stage 3B — Shared Edge Function Foundation & `GET /market-prices` (Implemented — Pending Review / Deploy)
+
+**Status:** Implemented locally on `antigravity-development` (NOT deployed, NOT committed yet). Note: Stage 3A (`supabase/functions/_shared/`) had not been written to disk yet when Stage 3B was requested, so both Stage 3A and Stage 3B were implemented together cleanly.
+
+**Stage 3A files added (`supabase/functions/_shared/`):**
+- `types.ts` — Deno 2 shared contract types & canonical constants (`ALLOWED_CROPS`, `ALLOWED_LANGUAGES`, `ALLOWED_WEATHER_TYPES`, `SUPPORTED_DISTRICT`, `SUPPORTED_STATE`, `MAX_QUESTION_LENGTH`).
+- `env.ts` — Secure `Deno.env.get(...)` helpers (`getOptionalEnv`, `getRequiredEnv`, `getAllowedOrigins`, `getSupabaseServerConfig`).
+- `cors.ts` — Origin-allowlisted CORS helper (`buildCorsHeaders`, `handleCorsPreflight`, `isOriginAllowed`); no wildcard `*`.
+- `response.ts` — Standard JSON and sanitized error builders (`jsonResponse`, `errorResponse`, `errorFromException`).
+- `validation.ts` — Pure parameter/body validators (`ValidationError`, `parseCropParam`, `parseDistrictParam`, `parseLanguageParam`, `parseLimitParam`, `parseDaysParam`, `parseBooleanParam`, `parseWeatherTypesParam`, `parseAssistantBody`).
+- `supabase.ts` — Server-side `createServiceRoleClient()` using `npm:@supabase/supabase-js@2` (stateless, server-only).
+
+**Stage 3B files added (`supabase/functions/market-prices/`):**
+- `handler.ts` — Pure, unit-testable `handleMarketPricesRequest()` querying `MarketPriceRepository`, mapping exact `DATABASE_SCHEMA.md` columns to exact `API_CONTRACT.md` response fields, deduplicating `sources`, classifying `live` / `stale` / `demo` / `unavailable`, and sanitizing errors.
+- `index.ts` — Thin Deno 2 entrypoint (`Deno.serve`) querying `market_price_observations` joined with `data_sources` via `createServiceRoleClient()`.
+
+**Tests added:**
+- `src/test/edge-shared.test.ts` (7 tests)
+- `src/test/market-prices-function.test.ts` (9 tests)
+
+**Data freshness decision:**
+- Per `ARCHITECTURE.md` §8, **no hardcoded freshness threshold was invented**. `staleAfterMs` (`MARKET_PRICE_STALE_AFTER_MS`) is optional and unset by default.
+- Until AGMARKNET/data.gov.in update cadence is verified and an approved threshold is chosen, non-demo rows return `dataStatus: "live"` with actual `observedOn` and `fetchedAt` timestamps; demo-only rows return `demo`; empty results return `unavailable`.
+
+**Verification results:**
+- `npm test` (outside sandbox): **6/6 test files passed, 30/30 tests passed (`NPM_TEST_EXIT=0`)**.
+- `npx eslint` on new test files: **0 errors, 0 warnings (`ESLINT_EXIT=0`)**.
+- `npx tsc --noEmit`: **passed (`TSC_EXIT=0`)**.
+
+**Remaining / next steps:**
+- Install/use Supabase CLI or Deno locally if you want to run `supabase functions serve` / `deno check` before deploying `market-prices`.
+- Obtain approval on freshness threshold (`MARKET_PRICE_STALE_AFTER_MS`) after testing real market-price provider cadence.
+- Next endpoints (when approved): `price-trends`, `weather`, `advisories`, `assistant`.
+
 
