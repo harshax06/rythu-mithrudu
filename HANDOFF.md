@@ -303,3 +303,44 @@ Use only actual verified provider data if integrations are working. Otherwise, e
 - [ ] No login is required.
 - [ ] No non-MVP feature has slipped into the build.
 - [ ] GitHub repository and deployment are accessible to the team.
+
+## 11. Stage Progress Log
+
+### Stage 1 — Preserve and Prepare Existing Frontend (Completed — `antigravity-development`)
+
+**Status:** Complete (no Supabase project yet; no SQL migrations, Edge Functions, or live backend calls created)
+
+**Completed work:**
+- Created `.env.example` with placeholders only (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
+- Created `src/types/api.ts` defining canonical types aligned with `API_CONTRACT.md`: `CropCode`, `LanguageCode`, `DataStatus`, `SourceInfo`, `ApiError`, `ApiErrorResponse`, and exact request/response interfaces for all five approved endpoints.
+- Created `src/services/api.ts` with `isApiConfigured`, `buildFunctionUrl`, `ApiClientError`, `parseApiErrorResponse`, client-side request validation, safe `CONFIG_MISSING` handling when env vars are absent, and typed helpers for `getMarketPrices`, `getPriceTrends`, `getWeather`, `getAdvisories`, and `askAssistant` (Edge Function `fetch` only; no direct DB queries).
+- Created reusable `src/components/DataStatusState.tsx` (`DataStatusBadge`, `DataStatusBanner`, `DataStatePanel`) supporting all six states: `live`, `stale`, `demo` (`DEMO DATA — NOT LIVE`), `unavailable`, `loading`, and `error`, with matching `oklch` CSS rules in `src/styles.css`.
+- Preserved all five existing screens (`home`, `market`, `weather`, `assistant`, `advisory`), navigation, crop selection, and Telugu-first design in `src/routes/index.tsx`, adopting `DataStatusBadge` and `DataStatusBanner` while remaining honestly in `demo` / `unavailable` state.
+- Added unit tests in `src/test/api-service.test.ts` and `src/test/data-status-ui.test.tsx`.
+
+**Changed / added files:**
+- `.env.example` (added)
+- `src/types/api.ts` (added)
+- `src/services/api.ts` (added)
+- `src/components/DataStatusState.tsx` (added)
+- `src/styles.css` (edited — added status state CSS variants)
+- `src/routes/index.tsx` (edited — adopted `DataStatusBadge` / `DataStatusBanner`)
+- `src/test/api-service.test.ts` (added)
+- `src/test/data-status-ui.test.tsx` (added)
+- `HANDOFF.md` (updated)
+
+**Verification results:**
+- `npm install`: succeeded (522 packages added; `node_modules` was previously absent).
+- `npm test` (Vitest v4.1.12): 4/4 test files passed, 14/14 tests passed. (Note: sandbox emitted an `EPERM` warning when Vitest probed `C:\Users\doddi\Downloads\package.json` outside the workspace, causing shell exit 1 despite all tests passing.)
+- `npx eslint` on all new Stage 1 files (`src/types/api.ts`, `src/services/api.ts`, `src/components/DataStatusState.tsx`, `src/test/api-service.test.ts`, `src/test/data-status-ui.test.tsx`): **0 errors, 0 warnings** (`EXIT=0`).
+- `npm run lint` (repo-wide): fails due to pre-existing CRLF (`Delete ␍`) Prettier formatting across unmodified Lovable template files.
+- `npx tsc --noEmit`: **passed** (`EXIT=0`).
+- `npm run build` (Vite + SSR + Nitro cloudflare-module): **passed** (`EXIT=0`).
+
+**Remaining tasks (Next stages):**
+- Create free-tier Supabase project and finalize SQL migration from `DATABASE_SCHEMA.md` (Stage 2).
+- Implement all five approved Supabase Edge Functions (`market-prices`, `price-trends`, `weather`, `advisories`, `assistant`) and wire frontend TanStack Query hooks (Stage 3).
+- Live-test and integrate `AGMARKNET`/`data.gov.in` market data (Stage 4) and `IMD`/`IMD Agromet` weather & advisories (Stage 5).
+- Implement grounded Telugu assistant with evidence/limitations (Stage 6) and optional Telugu Web Speech API voice progressive enhancement (Stage 7).
+- Expand E2E/mobile tests and deploy (Stage 8).
+

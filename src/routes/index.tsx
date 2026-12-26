@@ -20,13 +20,14 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { DataStatusBadge, DataStatusBanner } from "@/components/DataStatusState";
 import { Button } from "@/components/ui/button";
 import {
   NO_EVIDENCE_REPLY,
   SUPPORTED_CROPS,
   getCropOption,
-  type CropCode,
 } from "@/lib/agriculture-data";
+import type { CropCode } from "@/types/api";
 
 type Screen = "home" | "market" | "weather" | "assistant" | "advisory";
 type ChatMessage = { role: "assistant" | "user"; text: string };
@@ -382,11 +383,12 @@ function MarketScreen({
         title="మార్కెట్ ధరలు"
         description="మార్కెట్ పరిశీలనలను వాటి తేదీ, మార్కెట్ పేరు, మూలంతో చూడండి."
       />
-      <div className="contract-banner market-banner">
-        <CircleAlert size={18} aria-hidden="true" />
-        <span>DEMO DATA — NOT LIVE MARKET PRICES</span>
-        <span className="banner-telugu">ఈ నమూనాలో నిజమైన మార్కెట్ ధరలు లేవు.</span>
-      </div>
+      <DataStatusBanner
+        status="demo"
+        englishText="DEMO DATA — NOT LIVE MARKET PRICES"
+        teluguText="ఈ నమూనాలో నిజమైన మార్కెట్ ధరలు లేవు."
+        className="market-banner"
+      />
       <section className="content-card market-content-card">
         <div className="section-heading-row market-selector-heading">
           <div><h2>పంటను ఎంచుకోండి</h2><p>మద్దతు ఉన్న పంటలు మాత్రమే</p></div>
@@ -396,7 +398,7 @@ function MarketScreen({
 
         <div className="market-observation-head">
           <div><span className="eyebrow">LATEST OBSERVATIONS</span><h2>{crop.label} మార్కెట్ పరిశీలనలు</h2></div>
-          <span className="data-status-pill"><span /> UNAVAILABLE</span>
+          <DataStatusBadge status="unavailable" />
         </div>
         <div className="market-metrics" aria-label="ధర వివరాలు">
           <Metric label="కనిష్ఠ ధర" value="—" unit="మూల ధర లేదు" />
@@ -450,11 +452,12 @@ function WeatherScreen() {
         title="వాతావరణ సమాచారం"
         description="పరిశీలన, సూచన, అధికారిక హెచ్చరికలు — మూలం మరియు సమయంతో."
       />
-      <div className="contract-banner weather-banner">
-        <CircleAlert size={18} aria-hidden="true" />
-        <span>DEMO DATA — NOT A LIVE FORECAST</span>
-        <span className="banner-telugu">ఇది ప్రస్తుత వాతావరణ సూచన కాదు.</span>
-      </div>
+      <DataStatusBanner
+        status="demo"
+        englishText="DEMO DATA — NOT A LIVE FORECAST"
+        teluguText="ఇది ప్రస్తుత వాతావరణ సూచన కాదు."
+        className="weather-banner"
+      />
       <section className="weather-hero-card">
         <div className="weather-hero-top">
           <div>
@@ -521,11 +524,12 @@ function AssistantScreen({
         title="రైతును అడగండి"
         description="తెలుగులో టైప్ చేయండి. సమాధానాలు ధృవీకరించిన మార్కెట్, వాతావరణ లేదా సలహా సమాచారంపైనే ఆధారపడాలి."
       />
-      <div className="contract-banner assistant-banner">
-        <Info size={18} aria-hidden="true" />
-        <span>సమాచారం లేనప్పుడు — సమాధానం లేదు</span>
-        <span className="banner-telugu">ఈ నమూనా నిజమైన రికార్డులను పొందడం లేదు.</span>
-      </div>
+      <DataStatusBanner
+        status="unavailable"
+        englishText="సమాచారం లేనప్పుడు — సమాధానం లేదు"
+        teluguText="ఈ నమూనా నిజమైన రికార్డులను పొందడం లేదు."
+        className="assistant-banner"
+      />
       <div className="assistant-layout">
         <section className="content-card conversation-card" aria-label="సంభాషణ">
           <div className="conversation-topline">
@@ -607,11 +611,12 @@ function AdvisoryScreen({
         title="పంట సలహా"
         description="అధికారిక మూలం లభించినప్పుడే పంటకు సంబంధించిన సమాచారం చూపిస్తాము."
       />
-      <div className="contract-banner advisory-banner">
-        <ShieldCheck size={18} aria-hidden="true" />
-        <span>సలహా మూలాలు ఇంకా అందుబాటులో లేవు</span>
-        <span className="banner-telugu">అంచనా చికిత్సలు లేదా మోతాదులు లేవు.</span>
-      </div>
+      <DataStatusBanner
+        status="unavailable"
+        englishText="సలహా మూలాలు ఇంకా అందుబాటులో లేవు"
+        teluguText="అంచనా చికిత్సలు లేదా మోతాదులు లేవు."
+        className="advisory-banner"
+      />
       <div className="section-heading-row advisory-heading-row">
         <div><h2>మద్దతు ఉన్న పంటలు</h2><p>ధృవీకరించిన సలహా అందుబాటులో లేనప్పుడు ఖాళీగా చూపిస్తాము.</p></div>
         <span className="small-muted-label">3 CROPS</span>

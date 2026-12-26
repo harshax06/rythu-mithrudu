@@ -600,3 +600,32 @@ button {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Data status state variants (live, stale, demo, unavailable, loading, error) */
+.data-status-live > span { background: oklch(0.56 0.14 148); }
+.data-status-live { border-color: color-mix(in oklch, oklch(0.56 0.14 148) 38%, var(--border)); color: var(--primary); }
+.data-status-stale > span { background: oklch(0.72 0.14 73); }
+.data-status-stale { border-color: color-mix(in oklch, oklch(0.72 0.14 73) 40%, var(--border)); color: oklch(0.45 0.09 68); }
+.data-status-demo > span { background: var(--sunshine); }
+.data-status-demo { border-color: color-mix(in oklch, var(--sunshine) 55%, var(--border)); color: oklch(0.42 0.08 75); }
+.data-status-unavailable > span { background: var(--muted-foreground); }
+.data-status-loading > span { background: var(--leaf); }
+.data-status-error > span { background: var(--destructive); }
+.data-status-error { border-color: color-mix(in oklch, var(--destructive) 40%, var(--border)); color: var(--destructive); }
+
+.status-banner-live { border-color: color-mix(in oklch, oklch(0.56 0.14 148) 35%, var(--border)); background: color-mix(in oklch, var(--sage) 28%, var(--card)); }
+.status-banner-stale { border-color: color-mix(in oklch, oklch(0.72 0.14 73) 45%, var(--border)); background: color-mix(in oklch, var(--sunshine) 14%, var(--card)); }
+.status-banner-demo { border-color: color-mix(in oklch, var(--sunshine) 55%, var(--border)); background: color-mix(in oklch, var(--sunshine) 16%, var(--card)); }
+.status-banner-error { border-color: color-mix(in oklch, var(--destructive) 40%, var(--border)); background: color-mix(in oklch, var(--destructive) 7%, var(--card)); }
+.status-banner-error > svg { color: var(--destructive); }
+
+.data-state-panel-body { min-width: 0; flex: 1; }
+.data-state-error { border-color: color-mix(in oklch, var(--destructive) 40%, var(--border)); background: color-mix(in oklch, var(--destructive) 6%, var(--card)); }
+.data-state-error .empty-icon { color: var(--destructive); }
+.data-state-stale { border-color: color-mix(in oklch, oklch(0.72 0.14 73) 45%, var(--border)); background: color-mix(in oklch, var(--sunshine) 12%, var(--card)); }
+.data-state-retry-button { margin-top: 10px; gap: 6px; font-size: 10px; }
+
+.status-spinner { animation: status-spin 1s linear infinite; }
+@keyframes status-spin {
+  to { transform: rotate(360deg); }
+}
